@@ -18,6 +18,37 @@ fixtures 'empty'
   [ "${lines[2]}" == 'output   : Not empty' ]
   [ "${lines[3]}" == '--' ]
 }
+@test 'assert_file_empty() <dir>: accepts an empty directory' {
+  local -r dir="$BATS_TEST_TMPDIR/empty dir"
+  mkdir "$dir"
+  run assert_file_empty "$dir"
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 0 ]
+}
+@test 'assert_file_empty() <dir>: reports a directory containing only a dotfile' {
+  local -r dir="$BATS_TEST_TMPDIR/hidden dir"
+  mkdir "$dir"
+  touch "$dir/.hidden"
+  run assert_file_empty "$dir"
+  [ "$status" -eq 1 ]
+  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[0]}" == '-- directory is not empty --' ]
+  [ "${lines[1]}" == "path : $dir" ]
+  [ "${lines[2]}" == '--' ]
+}
+@test 'assert_file_empty() <dir>: reports when the directory cannot be read' {
+  local -r dir="$BATS_TEST_TMPDIR/private"
+  mkdir "$dir"
+  chmod a-r "$dir"
+  if [[ -r "$dir" ]]; then
+    chmod u+r "$dir"
+    skip 'directory remains readable as this user'
+  fi
+  run assert_file_empty "$dir"
+  chmod u+r "$dir"
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" == '-- directory is not readable --' ]
+}
 # Transforming path
 @test 'assert_file_empty() <file>: replace prefix of displayed path' {
   local -r BATSLIB_FILE_PATH_REM="#${TEST_FIXTURE_ROOT}"
