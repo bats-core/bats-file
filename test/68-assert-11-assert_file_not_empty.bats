@@ -17,6 +17,43 @@ fixtures 'empty'
   [ "${lines[1]}" == "path : $file" ]
   [ "${lines[2]}" == '--' ]
 }
+@test 'assert_file_not_empty() <dir>: rejects an empty directory' {
+  local -r dir="$BATS_TEST_TMPDIR/empty dir"
+  mkdir "$dir"
+  run assert_file_not_empty "$dir"
+  [ "$status" -eq 1 ]
+  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[0]}" == '-- directory is empty --' ]
+  [ "${lines[1]}" == "path : $dir" ]
+  [ "${lines[2]}" == '--' ]
+}
+@test 'assert_file_not_empty() <dir>: counts a dangling symlink as an entry' {
+  local -r dir="$BATS_TEST_TMPDIR/link dir"
+  mkdir "$dir"
+  ln -s missing "$dir/.link"
+  run assert_file_not_empty "$dir"
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 0 ]
+}
+@test 'directory assertions work with caller glob options and leave them intact' {
+  local -r dir="$BATS_TEST_TMPDIR/glob options"
+  mkdir "$dir"
+  (
+    GLOBIGNORE='*'
+    shopt -u nullglob dotglob
+    shopt -s failglob
+    set -f
+    assert_file_empty "$dir"
+    touch "$dir/.hidden"
+    assert_file_not_empty "$dir"
+    [[ $- == *f* ]]
+    [[ $GLOBIGNORE == '*' ]]
+    shopt -q failglob
+    if shopt -q nullglob || shopt -q dotglob; then
+      return 1
+    fi
+  )
+}
 # Transforming path
 @test 'assert_file_not_empty() <file>: replace prefix of displayed path' {
   local -r BATSLIB_FILE_PATH_REM="#${TEST_FIXTURE_ROOT}"

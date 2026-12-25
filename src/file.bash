@@ -597,6 +597,33 @@ assert_file_not_contains() {
 
   fi
 }
+
+# Inspect entries in a subshell so the caller's glob settings are preserved.
+_bats_file_assert_directory_state() (
+  local -r dir="$1" expected="$2"
+  local state=empty message
+  if [[ -r "$dir" ]]; then
+    set +f
+    unset GLOBIGNORE
+    shopt -u failglob
+    shopt -s dotglob nullglob
+    set -- "$dir"/*
+    if (( $# > 0 )); then
+      state='not empty'
+    fi
+    [[ "$state" == "$expected" ]] && return 0
+    message="directory is $state"
+  else
+    message='directory is not readable'
+  fi
+
+  local -r rem="${BATSLIB_FILE_PATH_REM-}"
+  local -r add="${BATSLIB_FILE_PATH_ADD-}"
+  batslib_print_kv_single 4 'path' "${dir/$rem/$add}" \
+    | batslib_decorate "$message" \
+    | fail
+)
+
 # Fail and display path of the file (or directory) if it is not empty.
 # This function is the logical complement of `assert_file_not_empty'.
 #
@@ -612,7 +639,9 @@ assert_file_not_contains() {
 #   STDERR - details, on failure
 assert_file_empty() {
   local -r file="$1"
-  if [[ -s "$file" ]]; then
+  if [[ -d "$file" ]]; then
+    _bats_file_assert_directory_state "$file" empty
+  elif [[ -s "$file" ]]; then
     local -r rem="${BATSLIB_FILE_PATH_REM-}"
     local -r add="${BATSLIB_FILE_PATH_ADD-}"
     { local -ir width=8
@@ -1069,7 +1098,9 @@ assert_not_symlink_to() {
 #   STDERR - details, on failure
 assert_file_not_empty() {
   local -r file="$1"
-  if [[ ! -s "$file" ]]; then
+  if [[ -d "$file" ]]; then
+    _bats_file_assert_directory_state "$file" 'not empty'
+  elif [[ ! -s "$file" ]]; then
     local -r rem="${BATSLIB_FILE_PATH_REM-}"
     local -r add="${BATSLIB_FILE_PATH_ADD-}"
     batslib_print_kv_single 4 'path' "${file/$rem/$add}" \
