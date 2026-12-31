@@ -18,20 +18,22 @@ jobs:
   build:
     strategy:
       matrix:
-        os: ['macos-15', 'ubuntu-latest']
+        os: ['macos-15', 'ubuntu-latest', 'windows-latest']
     runs-on: ${{ matrix.os }}
 
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
     - run: ./script/install-bats.sh
+      shell: bash
 
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       with:
         repository: bats-core/bats-support
         path: bats-support
 
-    # set PATh to ensure we use bats from our local installation (looking at you Mac Runner!)
+    # set PATH to ensure we use bats from our local installation (looking at you Mac Runner!)
     - name: bats test
+      shell: bash
       run: |
         PATH="$HOME/.local/bin:$PATH"
         bats -v
